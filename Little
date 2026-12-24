@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Tiny Turtle, What Can You Feel?</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#e8f4fb;--fg:#24415c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10202e;--fg:#dbeaf6;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10202e;--fg:#dbeaf6;color-scheme:dark}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:Poppins,"Trebuchet MS",sans-serif}
+body{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px}
+#w{position:relative;width:min(100%,960px)}canvas{width:100%;display:block;border-radius:18px;box-shadow:0 6px 24px #0004;background:#bfe6ff}
+#go{position:absolute;inset:0;margin:auto;width:150px;height:150px;border-radius:50%;border:0;background:#ff8c5a;color:#fff;font:700 22px inherit;cursor:pointer;box-shadow:0 8px 24px #0005}
+.r{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}.r button{border:2px solid var(--fg);background:none;color:var(--fg);border-radius:20px;padding:8px 16px;font:600 15px inherit;cursor:pointer}
+</style></head><body>
+<div id="w"><canvas id="c" width="960" height="540"></canvas><button id="go">▶ Play</button></div>
+<div class="r"><button id="v">Voice: on</button><button id="m">Music: on</button><button id="re">Restart</button></div>
+<script>
+const P=[`N x Down by the sea, where the waves go swish, a tiny turtle wakes up. Hello, Tiny Turtle! |
+T x Hello! I’m Tilly. I’m very small and very curious. Will you explore with me? |
+N q Tiny Turtle, Tiny Turtle, what can you feel?
+T x I feel sand under my toes. Scritch, scratch, scritch!
+N q Can you touch the sand? Rub it gently with one finger. | Is it smooth, or is it rough? |
+T x It’s rough! It tickles my tummy. Hee hee!
+N g Can you wiggle your toes like Tilly? Wiggle, wiggle, wiggle. | Off she goes. Scritch, scratch, scritch. What will she find next? |`,
+`N x Flap, flap, flap! Someone lands beside Tilly. Who can it be? |
+S x Squawk! I’m Sunny the Seagull. Good morning, little one!
+N q Tiny Turtle, Tiny Turtle, what can you feel?
+T x I feel a feather on my nose. Ah… ah… ah-choo!
+S h Bless you! My feathers are very tickly.
+N q Can you stroke the feather? Gently, gently. | Is it soft, or is it hard? |
+T h It’s soft! Soft as a whisper.
+N g Can you whisper hello to Sunny? | Now flap your arms like a seagull. Flap, flap, flap! |
+S h Goodbye, Tilly! Look out for the rocks!`,
+`N g Plod, plod, plod. Tilly climbs up, up, up. | Something is hiding on the rock. Can you see two little claws? |
+C x Click, clack! I’m Coco the Crab. You’re standing on my favourite rock!
+T s Oh! Sorry, Coco. May I stay a while?
+C h Of course you may. Friends can share.
+N q Tiny Turtle, Tiny Turtle, what can you feel?
+T x I feel bumps. Big bumps and little bumps!
+N q Can you press the bumps? Press, press, press. | How many can you count? One, two, three. |
+C x Can you snap your fingers like claws? Snip, snap! |
+N g Wave goodbye to Coco. |`,
+`N g The sun is high. Something sparkles by the water. Twinkle, twinkle! What is it? |
+T x It’s a shell! A big, shiny shell.
+N q Tiny Turtle, Tiny Turtle, what can you feel?
+T x I feel something smooth and cool. Ooooh!
+N g Can you slide your finger round the shell? Round and round and round. |
+T s Wait! Who’s that little face looking at me? |
+N x It’s you, Tilly! And who else can you see in the shiny shell? | It’s YOU! |
+T h Hello, friend! Can you give me a big smile? | What a lovely smile!
+N y Uh-oh. Tilly gives a great big yawn. |`,
+`N y The sky turns pink. The waves go hush, hush, hush. |
+T y I’ve had a busy day. Where can I rest my head?
+M c Here I am, my little one. Come and snuggle close.
+N q Tiny Turtle, Tiny Turtle, what can you feel?
+T c I feel warm, fuzzy moss… and a cuddle from Mummy.
+N g Can you pat the moss? Pat, pat, pat. | Can you give yourself a great big cuddle? |
+M c What did you feel today?
+T y Rough sand. | A soft feather. | Bumpy rock. | A smooth shell. |
+M c And now it’s time to sleep.
+N y Goodnight, Tilly. Goodnight, little explorer. Shush. |`].map(s=>s.split("\n").map(l=>[l[0],l[2],l.slice(4)]));
+const cv=document.getElementById("c"),c=cv.getContext("2d"),W=960,H=540,$=id=>document.getElementById(id);
+const SKY=[[176,224,255],[196,236,255],[190,226,242],[255,236,180],[246,170,150]],SEA=[[70,170,215],[70,170,215],[62,155,200],[60,180,205],[80,96,160]];
+const mx=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t)),rg=a=>`rgb(${a})`,cl=t=>Math.max(0,Math.min(1,t)),ez=t=>(t=cl(t))*t*(3-2*t);
+let S={p:0,cam:0,who:"",mood:"g",line:"",talk:0,ev:{},run:0},voiceOn=true,musicOn=true,T=0;
+function B(x,y,rx,ry,col,rot=0){const g=c.createRadialGradient(x-rx*.35,y-ry*.4,Math.min(rx,ry)*.1,x,y,Math.max(rx,ry)*1.05),k=f=>rg(col.map(v=>Math.min(255,v*f)));g.addColorStop(0,k(1.35));g.addColorStop(.55,k(1));g.addColorStop(1,k(.62));c.fillStyle=g;c.beginPath();c.ellipse(x,y,rx,ry,rot,0,7);c.fill()}
+function eye(x,y,r,m,blink){if(m=="y"||blink){c.strokeStyle="#23201f";c.lineWidth=3;c.beginPath();c.arc(x,y,r,.2,2.9);c.stroke();return}B(x,y,r,r,[255,255,255]);B(x+r*.2,y+r*.1,r*.6,r*.6,[35,30,28]);c.fillStyle="#fff";c.beginPath();c.arc(x+r*.45,y-r*.25,r*.22,0,7);c.fill()}
+function mouth(x,y,talk,m){c.strokeStyle="#7a2a35";c.fillStyle="#8a2f3a";c.lineWidth=3;c.beginPath();if(talk){c.ellipse(x,y,7,3+talk*5,0,0,7);c.fill()}else{c.arc(x,y-6,m=="y"?4:9,.3,2.8);c.stroke()}}
+function turtle(x,y,s,m,talk,flip,walk){c.save();c.translate(x,y);c.scale(flip?-s:s,s);const g=[124,201,107],bl=Math.sin(T*1.7)>.97,b=Math.sin(T*3)*1.5;
+c.fillStyle="#0002";c.beginPath();c.ellipse(5,48,80,10,0,0,7);c.fill();
+for(const [i,d] of [-62,48].entries()){const l=walk?Math.sin(T*9+i*3.1)*14:0;B(d+l,38-Math.abs(l)*.3,24,17,g)}
+B(-88,-2,14,8,g,-.5);B(92,-30+b,45,40,g);
+c.save();c.beginPath();c.rect(-100,-100,200,100);c.clip();B(-5,10,88,82,[140,155,62]);c.restore();c.fillStyle="#c9b458";c.fillRect(-88,8,176,6);
+[[-50,-38,14],[-5,-60,17],[34,-32,13],[-20,-18,9]].forEach(a=>B(a[0],a[1],a[2],a[2]*.75,[242,207,74]));
+B(113,-20+b,9,6,[244,156,160]);eye(103,-45+b,12,m,bl);mouth(112,-8+b,talk,m);c.restore()}
+function gull(x,y,fl,m,talk){B(x,y+60,3,22,[232,144,12]);B(x+22,y+60,3,22,[232,144,12]);B(x,y,75,50,[255,255,255]);B(x-58,y-55,38,34,[255,255,255]);c.fillStyle="#f5a623";c.beginPath();c.moveTo(x-92,y-62);c.lineTo(x-140,y-46+talk*8);c.lineTo(x-90,y-44);c.fill();eye(x-70,y-65,9,m);c.fillStyle="#b9c6d3";c.beginPath();c.moveTo(x-10,y-15);c.lineTo(x+100,y-30-fl);c.lineTo(x+60,y+25);c.fill()}
+function crab(x,y,sn,m,talk){c.strokeStyle="#9c2f22";c.lineCap="round";for(const s of[-1,1]){c.lineWidth=9;for(let k=0;k<3;k++){c.beginPath();c.moveTo(x+s*40,y+k*12);c.lineTo(x+s*(95-k*6),y+32+k*14);c.stroke()}c.lineWidth=11;c.beginPath();c.moveTo(x+s*55,y-18);c.lineTo(x+s*95,y-62-sn);c.stroke();B(x+s*100,y-85-sn,28,26,[232,96,76]);c.lineWidth=7;c.beginPath();c.moveTo(x+s*26,y-34);c.lineTo(x+s*28,y-76);c.stroke();eye(x+s*28,y-82,12,m)}B(x,y,78,50,[232,96,76]);mouth(x,y+14,talk,m)}
+function world(){const p=S.cam,i=Math.min(Math.floor(p),3),t=cl(p-i),sk=mx(SKY[i],SKY[i+1],t),sea=mx(SEA[i],SEA[i+1],t),ss=cl(p-3),cx=p*W;
+let g=c.createLinearGradient(0,0,0,320);g.addColorStop(0,rg(mx(sk,[40,80,170],.45)));g.addColorStop(1,rg(mx(sk,[255,250,235],.55)));c.fillStyle=g;c.fillRect(0,0,W,H);
+B(810,100+ss*200,48,48,mx([255,217,74],[255,132,80],ss));
+for(let k=0;k<5;k++){const x=((k*290+T*8-cx*.3)%1260+1260)%1260-150,y=70+(k*89)%140,a=ss?mx([255,255,255],[255,200,190],ss):[255,255,255];B(x,y,40,24,a);B(x+34,y-10,36,26,a);B(x+66,y+2,30,20,a)}
+c.fillStyle=rg(sea);c.fillRect(0,320,W,H);c.strokeStyle="#fffc";c.lineWidth=3;
+for(let r=0;r<3;r++)for(let k=-1;k<9;k++){const x=((k*140+r*50-cx*.6+T*14*(r+1))%1260+1260)%1260-140;c.beginPath();c.arc(x,342+r*34,36,3.4,6)+c.stroke()}
+c.fillStyle=rg(mx([244,217,155],[214,174,128],ss));c.beginPath();c.moveTo(0,H);for(let x=0;x<=W;x+=20)c.lineTo(x,450+18*Math.sin((x+cx)/160));c.lineTo(W,H);c.fill()}
+function frame(ms){T=ms/1000;S.cam+=(S.p-S.cam)*.045;const e=S.ev,a=k=>e[k]?T-e[k]:-1,cx=S.cam*W,X=n=>n*W-cx,moving=Math.abs(S.p-S.cam)>.02;
+world();let tx=[270,250,240,250,270][S.p],ty=560;const sl=(S.p==0&&a("start")<5.5)||(S.p==4&&a("sleep")>0);
+// rock
+{const x=X(2);c.fillStyle="#9a9aa3";c.beginPath();c.moveTo(x+70,590);c.lineTo(x+170,505);c.lineTo(x+430,490);c.lineTo(x+720,520);c.lineTo(x+840,600);c.fill();for(let k=0;k<40;k++)B(x+200+(k*53%520),520+(k*37%60),7,5,[200,200,210])}
+// shell
+{const x=X(3);B(x+690,490,140,118,[226,232,243]);c.strokeStyle="#aebccd";c.lineWidth=3;for(let k=-3;k<=3;k++){c.beginPath();c.moveTo(x+690,598);c.lineTo(x+690+k*42,395+Math.abs(k)*14);c.stroke()}
+if(a("face")>=0){B(x+690,478,40,36,[169,214,157]);eye(x+675,468,9,"h");eye(x+705,468,9,"h");mouth(x+690,490,0,"h")}
+for(let k=0;k<4;k++){const r=7+6*Math.sin(T*3+k*2),sx=x+[520,830,760,580][k],sy=[390,440,340,320][k];c.strokeStyle="#fff";c.lineWidth=2;c.beginPath();c.moveTo(sx-r*2,sy);c.lineTo(sx+r*2,sy);c.moveTo(sx,sy-r*2);c.lineTo(sx,sy+r*2);c.stroke()}}
+// moss
+{const x=X(4);for(let k=0;k<150;k++)B(x+170+Math.sin(k*12.9)*330,610+Math.cos(k*7.7)*20,18,12,[[95,158,79],[111,176,92],[79,138,68]][k%3])}
+let mood=S.who=="T"?S.mood:"g",bob=Math.sin(T*2)*3;
+if(S.p==1){const A=ez((T-S.ps-3)/3),gone=ez(a("gone")/4);if(A>0){const gx=X(1)+700+(1-A)*500+gone*600,gy=500-(1-A)*320-gone*380+Math.sin(T*4)*8;gull(gx,gy,(A<1||gone>0||/Flap/.test(S.line))?Math.sin(T*18)*40:0,S.who=="S"?S.mood:"g",S.who=="S"&&S.talk)}}
+if(S.p==2){const u=ez(a("crab")/3);if(u>0)crab(X(2)+680,640-130*u,Math.abs(Math.sin(T*9))*(S.who=="C"||/Wave|snap/.test(S.line)?14:0),S.who=="C"?S.mood:"g",S.who=="C"&&S.talk);ty=560-70*ez((T-S.ps-3.5)/4)}
+let shake=0;if(S.p==1&&a("sneeze")>=0&&a("sneeze")<1.4){mood=a("sneeze")>.9?"s":"y";if(a("sneeze")>.9)shake=Math.sin(T*70)*9}
+if(S.p==3&&a("yawn")>=0)mood="y";
+let hop=0;if(S.who=="T"&&"xh".includes(S.mood)&&S.talk)hop=-Math.abs(Math.sin(T*8))*26;if(/wiggle|flap/.test(S.line))hop=-Math.abs(Math.sin(T*10))*14;
+if(S.p==4&&a("mum")>=0){const k=ez(a("mum")/4),mxp=1250-380*k;tx+=60*ez((a("mum")-2)/3);turtle(mxp,590,1.5,sl?"y":S.who=="M"?"c":"c",S.who=="M"&&S.talk,true,k<1)}
+turtle(tx+shake,ty+(moving||S.p==2&&T-S.ps<7.5?0:bob)+hop,1,sl?"y":mood,S.who=="T"&&S.talk,false,moving||(S.p==2&&T-S.ps>3.5&&T-S.ps<7.5));
+if(S.p==1&&/feather/.test(S.line)){c.fillStyle="#fff";c.strokeStyle="#667";c.lineWidth=2;c.save();c.translate(tx+170+Math.sin(T*5)*10,ty-70);c.rotate(-.4);c.beginPath();c.ellipse(0,0,50,10,0,0,7);c.fill();c.stroke();c.restore()}
+if(sl)for(let k=0;k<3;k++){const u=(T/3+k/3)%1;c.fillStyle="#fff";c.font=`700 ${24+u*26}px Poppins,sans-serif`;c.fillText("z",tx+130+u*80,ty-110-u*140)}
+if(S.mood=="c"&&S.p==4&&S.who!="N"||/cuddle/.test(S.line))for(let k=0;k<3;k++){const u=(T/2.5+k/3)%1,hx=tx+80+k*90,hy=ty-130-u*120;c.fillStyle="#ff6f91";c.beginPath();c.arc(hx-7,hy,8,0,7);c.arc(hx+7,hy,8,0,7);c.moveTo(hx-15,hy+3);c.lineTo(hx,hy+22);c.lineTo(hx+15,hy+3);c.fill()}
+if(S.line){c.font="600 27px Poppins,sans-serif";const t=(S.who=="N"?"":{T:"Tilly: ",S:"Sunny: ",C:"Coco: ",M:"Mummy: "}[S.who])+S.line,ws=t.split(" "),L=[];let cur="";for(const w of ws){if(c.measureText(cur+" "+w).width>840){L.push(cur);cur=w}else cur+=" "+w}L.push(cur);const h=L.length*36+22;c.fillStyle="#fffdf6ee";c.beginPath();c.roundRect(50,H-h-18,860,h,20);c.fill();c.fillStyle="#23201f";c.textAlign="center";L.forEach((l,j)=>c.fillText(l.trim(),480,H-h+14+j*36));c.textAlign="left"}
+if(S.fade){c.fillStyle=`rgba(0,0,0,${cl((T-S.fade)/3)})`;c.fillRect(0,0,W,H)}
+requestAnimationFrame(frame)}
+// speech, music, timeline
+let ac,voices=[];const sleep=s=>new Promise(r=>setTimeout(r,s*1e3));
+function speak(who,mood,text,id){return new Promise(res=>{S.talk=0;const iv=setInterval(()=>S.talk=Math.random()<.7?Math.round(Math.random()*2):0,110),end=()=>{clearInterval(iv);S.talk=0;res()};
+if(!voiceOn||!window.speechSynthesis)return sleep(text.split(" ").length*.42+.6).then(end);
+const u=new SpeechSynthesisUtterance(text.replace(/\bYOU\b/,"you"));const v=voices.filter(v=>/^en/i.test(v.lang));if(v.length)u.voice=v.find(x=>/female|samantha|karen|google uk english female/i.test(x.name))||v[0];
+u.pitch={N:1,T:1.7,S:.7,C:1.4,M:1.1}[who]*({x:1.12,s:1.2,y:.85,c:.92}[mood]||1);u.rate={x:1.05,y:.72,c:.8,g:.9}[mood]||.92;u.onend=end;u.onerror=end;speechSynthesis.speak(u);setTimeout(end,text.length*160+3000)})}
+function chime(f){if(!ac||!musicOn)return;const o=ac.createOscillator(),g=ac.createGain();o.type="triangle";o.frequency.value=f;g.gain.setValueAtTime(.05,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.8);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.9)}
+let ni=0;setInterval(()=>chime([523,659,784,659,587,698,880,698][ni++%8]*(Math.floor(ni/16)%2?.75:1)),800);
+async function play(){const id=++S.run;S.p=0;S.cam=0;S.ev={start:T};S.fade=0;S.line="";S.who="";S.ps=T;await sleep(2.5);
+for(let p=0;p<5&&id==S.run;p++){if(p){S.p=p;S.ps=T;S.ev={};[784,988,1175,1568].forEach((f,k)=>setTimeout(()=>chime(f),k*150));await sleep(4)}
+for(const [who,mood,txt] of P[p]){const parts=txt.split("|");for(let k=0;k<parts.length;k++){const t=parts[k].trim();if(t){if(id!=S.run)return;S.who=who;S.mood=mood;S.line=t;const e=S.ev;if(/two little claws/.test(t))e.crab=T;if(/little face/.test(t))e.face=T;if(/Here I am/.test(t))e.mum=T;if(/yawn/.test(t))e.yawn=T;if(/ah-choo/.test(t))setTimeout(()=>e.sneeze=T,1500);if(/Goodbye, Tilly/.test(t))e.gone=T+2;if(/Goodnight/.test(t))e.sleep=T+3;await speak(who,mood,t);await sleep(.4)}
+if(k<parts.length-1)await sleep(3.5)}}
+S.who="";S.line="";await sleep(2)}
+S.fade=T;S.line=""}
+function start(){$("go").style.display="none";ac=ac||new(window.AudioContext||window.webkitAudioContext)();speechSynthesis.cancel();play()}
+$("go").onclick=start;$("re").onclick=()=>{speechSynthesis.cancel();start()};
+$("v").onclick=e=>{voiceOn=!voiceOn;speechSynthesis.cancel();e.target.textContent="Voice: "+(voiceOn?"on":"off")};
+$("m").onclick=e=>{musicOn=!musicOn;e.target.textContent="Music: "+(musicOn?"on":"off")};
+try{const lv=()=>voices=speechSynthesis.getVoices();lv();speechSynthesis.onvoiceschanged=lv}catch(_){}
+requestAnimationFrame(frame);
+</script></body></html>
